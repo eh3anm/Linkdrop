@@ -1,0 +1,175 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.id }}
+    steps:
+      - name: Create release for tag
+        id: create
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "LinkDrop ${{ github.ref_name }}"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+
+  build-cli-tui:
+    name: Build CLI & TUI (${{ matrix.label }})
+    needs: create-release
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x86_64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            universal_macos: false
+          - label: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            universal_macos: false
+          - label: macos-universal
+            os: macos-latest
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            universal_macos: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.universal_macos && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binaries (standard)
+        if: ${{ !matrix.universal_macos }}
+        run: |
+          cargo build --release --target ${{ matrix.target }} -p linkdrop-cli -p linkdrop-tui
+
+      - name: Build universal macOS binaries
+        if: ${{ matrix.universal_macos }}
+        run: |
+          cargo build --release --target aarch64-apple-darwin -p linkdrop-cli -p linkdrop-tui
+          cargo build --release --target x86_64-apple-darwin -p linkdrop-cli -p linkdrop-tui
+          mkdir -p target/universal-apple-darwin/release
+          lipo -create \
+            target/aarch64-apple-darwin/release/ldrop \
+            target/x86_64-apple-darwin/release/ldrop \
+            -output target/universal-apple-darwin/release/ldrop
+          lipo -create \
+            target/aarch64-apple-darwin/release/ldrop-tui \
+            target/x86_64-apple-darwin/release/ldrop-tui \
+            -output target/universal-apple-darwin/release/ldrop-tui
+
+      - name: Package Unix archive
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          BIN_DIR="target/${{ matrix.universal_macos && 'universal-apple-darwin' || matrix.target }}/release"
+          STAGE="dist/linkdrop-cli-${{ matrix.label }}"
+          mkdir -p "$STAGE"
+          cp "$BIN_DIR/ldrop" "$BIN_DIR/ldrop-tui" README.md LICENSE "$STAGE/"
+          tar -czf "dist/linkdrop-cli-${{ matrix.label }}.tar.gz" -C dist "linkdrop-cli-${{ matrix.label }}"
+
+      - name: Package Windows archive
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $binDir = "target/${{ matrix.target }}/release"
+          $stage = "dist/linkdrop-cli-${{ matrix.label }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$binDir/ldrop.exe", "$binDir/ldrop-tui.exe", "README.md", "LICENSE" -Destination $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/linkdrop-cli-${{ matrix.label }}.zip" -Force
+
+      - name: Upload CLI & TUI release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+
+  build-gui:
+    name: Build Tauri GUI (${{ matrix.platform }})
+    needs: create-release
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/linkdrop-gui/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/linkdrop-gui/src-tauri -> apps/linkdrop-gui/src-tauri/target
+
+      - name: Install frontend dependencies
+        working-directory: apps/linkdrop-gui
+        run: npm ci
+
+      - name: Build and upload Tauri GUI bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/linkdrop-gui
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: ${{ matrix.args }}

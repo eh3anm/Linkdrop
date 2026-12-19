@@ -1,0 +1,26 @@
+[package]
+name = "linkdrop-tui"
+description = "Sleek Ratatui terminal interface for LinkDrop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ldrop-tui"
+path = "src/main.rs"
+
+[dependencies]
+linkdrop-core.workspace = true
+tokio.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+clap.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

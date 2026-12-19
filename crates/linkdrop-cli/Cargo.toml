@@ -1,0 +1,24 @@
+[package]
+name = "linkdrop-cli"
+description = "Fast, minimalist CLI media downloader powered by LinkDrop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ldrop"
+path = "src/main.rs"
+
+[dependencies]
+linkdrop-core.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+clap.workspace = true
+indicatif.workspace = true
+console.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

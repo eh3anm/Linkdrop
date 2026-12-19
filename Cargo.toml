@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/linkdrop-core",
+    "crates/linkdrop-cli",
+    "crates/linkdrop-tui",
+]
+default-members = [
+    "crates/linkdrop-core",
+    "crates/linkdrop-cli",
+    "crates/linkdrop-tui",
+]
+exclude = ["apps/linkdrop-gui/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/eh3anm/Linkdrop"
+authors = ["LinkDrop Contributors"]
+rust-version = "1.78"
+
+[workspace.dependencies]
+linkdrop-core = { path = "crates/linkdrop-core" }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6"
+which = "7"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+regex = "1"
+clap = { version = "4", features = ["derive", "env"] }
+indicatif = "0.17"
+console = "0.15"
+ratatui = "0.29"
+crossterm = "0.28"
+tempfile = "3"

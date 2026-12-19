@@ -1,0 +1,29 @@
+[package]
+name = "linkdrop-core"
+description = "Core async media download engine, queue manager, and yt-dlp bootstrapper for LinkDrop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tokio.workspace = true
+tokio-util.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+directories.workspace = true
+which.workspace = true
+reqwest.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+regex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
